@@ -1,0 +1,42 @@
+name: Eslatma
+on:
+  schedule: # UTC; Toshkent = UTC+5. 30 daqiqa oldin turib, aniq vaqtni kutadi
+    - cron: '27 2 * * *' # ertalab 08:00
+    - cron: '27 7 * * *' # kunduzi 13:00
+    - cron: '57 12 * * *' # kechqurun 18:30
+    - cron: '42 17 * * *' # yakun 23:15
+    - cron: '1 1 * 1 *' # 1-oy bomdod
+    - cron: '25 0 * 2 *' # 2-oy bomdod
+    - cron: '34 23 28 2 *' # 1-mart bomdod
+    - cron: '34 23 * 3 *' # 3-oy bomdod
+    - cron: '47 22 * 4 *' # 4-oy bomdod
+    - cron: '18 22 * 5 *' # 5-oy bomdod
+    - cron: '14 22 * 6 *' # 6-oy bomdod
+    - cron: '18 22 * 7 *' # 7-oy bomdod
+    - cron: '42 22 * 8 *' # 8-oy bomdod
+    - cron: '14 23 * 9 *' # 9-oy bomdod
+    - cron: '43 23 1-30 10 *' # 10-oy bomdod
+    - cron: '18 0 * 11 *' # 11-oy bomdod
+    - cron: '54 0 * 12 *' # 12-oy bomdod
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  yubor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    steps:
+      - uses: actions/checkout@v4
+      - run: node eslatma.mjs
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          SLOT: ${{ github.event_name == 'workflow_dispatch' && 'sinov' || github.event.schedule == '27 2 * * *' && 'ertalab' || github.event.schedule == '27 7 * * *' && 'kunduzi' || github.event.schedule == '57 12 * * *' && 'kechqurun' || github.event.schedule == '42 17 * * *' && 'yakun' || 'bomdod' }}
+      - name: Saqlash
+        run: |
+          date -u +%Y-%m > oy.txt
+          git add chat.enc oy.txt
+          git diff --cached --quiet && exit 0
+          git config user.name eslatma
+          git config user.email eslatma@users.noreply.github.com
+          git commit -qm "Oylik belgi"
+          git pull -q --rebase && git push -q
