@@ -59,6 +59,7 @@ h2{font-size:18px;font-weight:600;margin:28px 0 10px}
 .badge{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .badge svg{width:34px;flex:none;fill:var(--empty)}.badge.on svg{fill:var(--gold)}
 .badge b{font-weight:500;display:block}.badge:not(.on) b{font-weight:400;color:var(--mute)}
+.parts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}h2 .mute{font-family:Rubik,sans-serif}
 .pk{height:44px;font-size:15px}.pk::after{display:none}.pk.on{background:var(--main);color:var(--on)}
 .arena{position:sticky;top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));z-index:3;margin:14px -16px 0;background:#10151c;overflow:hidden}
 .arena canvas{display:block;width:100%;image-rendering:pixelated}
@@ -121,11 +122,18 @@ const SCHED={0:ALL,3:ALL,4:ALL,1:[n=>turn(n,6,0,3),"3 haftada 1 marta, yakshanba
 24:ALL,25:[n=>nth(n,0,1),"oyda 1 marta, birinchi dushanba"],27:[n=>nth(n,0,1),"oyda 1 marta, birinchi dushanba"],26:[6],30:[2],31:[n=>nth(n,5,2),"oyda 1 marta, ikkinchi shanba"],
 32:[0,1,3],33:[1],34:[n=>nth(n,2,2,4),"oyda 2 marta, chorshanba"],35:[0,1,2,3,4],36:[0],37:[n=>nth(n,5,3),"oyda 1 marta, uchinchi shanba"],38:[5],
 40:ALL,41:[0,3,5],42:[1,2,4],43:[3],46:[4],48:ALL,49:ALL,51:ALL,55:ALL,56:[0,1,2,3,4,5],57:ALL,58:ALL,59:ALL};
+// Kun qismlari, bajarilish tartibida
+const PN=["Ertalab","Kunduzi","Kechqurun"], PART=[
+[0,57,59,3,15,11,4,10,27,25,56,35,36],
+[41,42,40,32,33,34,37,38,30,43,46,51,55,49,22,23],
+[8,13,9,16,17,18,14,24,26,31,58,48,1,2,5,6,12,7]];
+const partOf=id=>{const c=((D.cfg&&D.cfg.part)||{})[id];if(c!=null)return c;const p=PART.findIndex(l=>l.includes(id));return p<0?1:p};
+const ord=id=>{const p=PART.findIndex(l=>l.includes(id));return p<0?999:p*100+PART[p].indexOf(id)};
+const byPart=l=>[0,1,2].map(k=>l.filter(i=>partOf(i)===k).sort((a,b)=>ord(a)-ord(b)));
 const DN=["dushanba","seshanba","chorshanba","payshanba","juma","shanba","yakshanba"];
 const own=id=>((D.cfg&&D.cfg.days)||{})[id], isRule=id=>!own(id)&&SCHED[id]&&typeof SCHED[id][0]==="function";
 const daysOf=id=>own(id)||(isRule(id)?[]:SCHED[id]||[]);
 const due=(id,n)=>isRule(id)?SCHED[id][0](n):daysOf(id).includes(dow(n));
-const daily=id=>daysOf(id).length===7;
 const when=id=>{if(isRule(id))return SCHED[id][1];const d=daysOf(id);return !d.length?"o‘chirilgan":d.length===7?"har kuni":d.length===6?"har kuni, "+DN[ALL.find(i=>!d.includes(i))]+"dan tashqari":d.map(i=>DN[i]).join(", ")};
 const RANKS=["Niyat","Qadam","Odat","Sabot","Intizom","Mahorat","Tajriba","Yetuklik"];
 
@@ -176,7 +184,7 @@ const text=(id,n)=>{const t=D["tx"+(id>>3)];return (t&&t.t[id&7])||deft(id,n)};
 const IDS=()=>[...Array(64).keys()].filter(i=>text(i)), active=()=>IDS().filter(i=>isRule(i)||daysOf(i).length);
 const wkey=n=>n<START||n>=END?"wm":"w"+Math.floor((n-START)/7);
 const rec=n=>(D[wkey(n)]||{})[n];
-const autoPlan=n=>{const l=active().filter(i=>due(i,n));return [...l.filter(i=>!daily(i)),...l.filter(daily)]};
+const autoPlan=n=>{const l=active().filter(i=>due(i,n));return byPart(l).flat()};
 const plan=n=>(rec(n)||{}).p||autoPlan(n);
 const need60=n=>Math.ceil(plan(n).length*.6);
 const doneIds=n=>(rec(n)||{}).x||[];
@@ -227,13 +235,13 @@ function vToday(s){
   ${pre?`<p class="note">Hisob 4-yanvar, dushanbadan boshlanadi. Ungacha bemalol sinab ko‘ring, bu kunlar bahoga kirmaydi.</p>`:""}
   ${arenaHtml(s)}
   <div class="days">${WD.map((d,i)=>{const n=mon+i;return `<button class="day${n===sel?" sel":""}${n>t?" fut":""}" style="--p:${pct(dayDone(n),plan(n).length)}%" data-a="day" data-v="${n}" aria-label="${fmt(n)}, ${dayDone(n)}/${plan(n).length}">${d}<b>${new Date(n*DAY).getUTCDate()}</b></button>`}).join("")}</div>
-  ${[["Shu kunga xos",p.filter(i=>!daily(i))],["Har kungi",p.filter(daily)]].filter(g=>g[1].length).map(g=>`<h2>${g[0]}</h2>`+g[1].map(id=>{const a=AREAS[id>>3],on=x.includes(id);return `<button class="task${on?" done":""}" style="--c:${a[1]}" data-a="tick" data-v="${id}" aria-pressed="${on}" ${lock?"disabled":""}>${TICK}<span><span class="txt">${esc(text(id,sel))}</span><small>${a[0]}${id===0&&stage(sel)<4?". "+NEXT[stage(sel)]+" qo‘shiladi":""}</small></span></button>`}).join("")).join("")}
+  ${byPart(p).map((l,k)=>[PN[k],l]).filter(g=>g[1].length).map(g=>`<h2 class="row"><span>${g[0]}</span><span class="mute">${g[1].filter(i=>x.includes(i)).length}/${g[1].length}</span></h2>`+g[1].map(id=>{const a=AREAS[id>>3],on=x.includes(id);return `<button class="task${on?" done":""}" style="--c:${a[1]}" data-a="tick" data-v="${id}" aria-pressed="${on}" ${lock?"disabled":""}>${TICK}<span><span class="txt">${esc(text(id,sel))}</span><small>${a[0]}${id===0&&stage(sel)<4?". "+NEXT[stage(sel)]+" qo‘shiladi":""}</small></span></button>`}).join("")).join("")}
   ${extra.length?`<h2>Qo‘shimcha</h2>${extra.map(id=>`<button class="task done" style="--c:${AREAS[id>>3][1]}" data-a="tick" data-v="${id}">${TICK}<span class="txt">${esc(text(id))}</span></button>`).join("")}`:""}
   <div style="margin-top:20px"><div class="row"><b style="font-weight:500">${s.rank}, ${s.level}-daraja</b><span class="mute">${num(s.xp)}${s.to?" / "+num(s.to):""} ball</span></div><div class="bar"><i style="width:${s.to?pct(s.xp-s.from,s.to-s.from):100}%"></i></div></div>`;
 }
 function vAll(s){
   return `<h1>${active().length} ta vazifa</h1><p class="mute" style="margin:6px 0 16px">Vazifani bosing: matnini va kunlarini o‘zgartirasiz. O‘ngdagi son necha marta bajarilganini ko‘rsatadi.</p>`+
-  AREAS.map((a,i)=>{const ids=IDS().filter(x=>x>>3===i);return `<section class="area" style="--c:${a[1]}"><h2>${a[0]}</h2>${ids.map(id=>`<button class="cell" data-a="open" data-v="${id}"><span>${esc(text(id))}<br><span class="mute">${when(id)}</span></span><em>${s.cnt[id]}</em></button>`).join("")}${ids.length<8?`<button class="cell mute" data-a="open" data-v="${[...Array(8).keys()].map(j=>i*8+j).find(x=>!ids.includes(x))}">Vazifa qo‘shish</button>`:""}</section>`}).join("");
+  AREAS.map((a,i)=>{const ids=IDS().filter(x=>x>>3===i);return `<section class="area" style="--c:${a[1]}"><h2>${a[0]}</h2>${ids.map(id=>`<button class="cell" data-a="open" data-v="${id}"><span>${esc(text(id))}<br><span class="mute">${when(id)}, ${PN[partOf(id)].toLowerCase()}</span></span><em>${s.cnt[id]}</em></button>`).join("")}${ids.length<8?`<button class="cell mute" data-a="open" data-v="${[...Array(8).keys()].map(j=>i*8+j).find(x=>!ids.includes(x))}">Vazifa qo‘shish</button>`:""}</section>`}).join("");
 }
 function starSvg(s){
   const pt=(r,d)=>{const a=(d-90)*Math.PI/180;return (150+r*Math.cos(a)).toFixed(1)+","+(150+r*Math.sin(a)).toFixed(1)};
@@ -347,11 +355,11 @@ function toggle(n,id){
   if(kill)setTimeout(()=>{if(!$("modal").innerHTML)showSticker(w,true)},1100);
   if(nb)toast("Yutuq olindi: "+nb.n);else if(s.level>b.level)toast(s.level+"-daraja: "+s.rank);
 }
-let pick=null;
+let pick=null,pickP=null;
 function openTask(id){
-  const n=today(),on=doneIds(n).includes(id),q=run(n),held=holds().includes(weekOf(n)),isNew=!text(id);pick=null;
+  const n=today(),on=doneIds(n).includes(id),q=run(n),held=holds().includes(weekOf(n)),isNew=!text(id);pick=pickP=null;
   sheet(`<h1 style="font-size:28px">${AREAS[id>>3][0]}</h1><textarea id="tx" maxlength="120" aria-label="Vazifa matni" placeholder="Yangi vazifa">${esc(text(id))}</textarea>
-  <p class="mute" id="wn">${isNew?"Qaysi kunlari chiqsin?":"Hozir: "+when(id)}</p><div class="days" style="margin:8px 0 12px">${WD.map((d,i)=>`<button class="day pk${daysOf(id).includes(i)?" on":""}" data-a="pday" data-v="${id},${i}" aria-pressed="${daysOf(id).includes(i)}">${d}</button>`).join("")}</div>
+  <p class="mute" id="wn">${isNew?"Qaysi kunlari chiqsin?":"Hozir: "+when(id)}</p><div class="days" style="margin:8px 0 12px">${WD.map((d,i)=>`<button class="day pk${daysOf(id).includes(i)?" on":""}" data-a="pday" data-v="${id},${i}" aria-pressed="${daysOf(id).includes(i)}">${d}</button>`).join("")}</div><div class="parts">${PN.map((n,i)=>`<button class="day pk pp${partOf(id)===i?" on":""}" data-a="ppart" data-v="${i}" aria-pressed="${partOf(id)===i}">${n}</button>`).join("")}</div>
   <button class="btn pri" data-a="txt" data-v="${id}">Saqlash</button>${n<END&&!isNew?`<button class="btn" data-a="extra" data-v="${id}">${on?"Bugungi belgini olib tashlash":"Bugun bajardim"}</button>`:""}
   ${id===0?`<p class="mute" style="margin-top:12px">Reja: yanvar bomdod, mart xufton, may shom, iyul asr, sentabr peshin. Noyabr va dekabrda 5 vaqt to‘liq mustahkamlanadi.</p>`:""}
   ${id===RUN?`<p class="mute" style="margin-top:12px">Shu hafta jami ${q.total} km. Har hafta jami +1 km va kilometriga −10 soniya, 10 km va 6:00 gacha. Og‘riq yoki charchoq bo‘lsa, shu haftada oshirmang.</p>${n>=START+7&&n<END&&(held||q.l<15)?`<button class="btn" data-a="hold">${held?"Shu hafta rejani oshirish":"Shu hafta oshirmaslik"}</button>`:""}`:""}
@@ -364,8 +372,9 @@ const ACT={
   day(v){sel=+v;render()},
   week(v){sel=+v===Math.floor((today()-START)/7)?today():START+v*7;tab="bugun";render();scrollTo(0,0)},
   tick(v){if(!locked(sel))toggle(sel,+v)},
+  ppart(v){pickP=+v;document.querySelectorAll(".pp").forEach((b,j)=>{b.classList.toggle("on",j===pickP);b.setAttribute("aria-pressed",j===pickP)})},
   pday(v){const [id,i]=v.split(",").map(Number);pick=pick||[...daysOf(id)];pick=pick.includes(i)?pick.filter(x=>x!==i):[...pick,i].sort();
-    document.querySelectorAll(".pk").forEach((b,j)=>{b.classList.toggle("on",pick.includes(j));b.setAttribute("aria-pressed",pick.includes(j))});$("wn").textContent=pick.length?"Haftada "+pick.length+" marta":"Vazifa o‘chiriladi"},
+    document.querySelectorAll(".pk:not(.pp)").forEach((b,j)=>{b.classList.toggle("on",pick.includes(j));b.setAttribute("aria-pressed",pick.includes(j))});$("wn").textContent=pick.length?"Haftada "+pick.length+" marta":"Vazifa o‘chiriladi"},
   open(v){openTask(+v)},
   extra(v){sheet();toggle(today(),+v)},
   txt(v){const id=+v,a=id>>3,val=$("tx").value.trim(),isNew=!text(id);
@@ -375,6 +384,7 @@ const ACT={
     const t=[...((D["tx"+a]||{}).t||Array(8).fill(""))],nv=val===deft(id)?"":val;
     if(nv!==(t[id&7]||"")){t[id&7]=nv;save("tx"+a,{t,u:Date.now()})}
     if(pick)save("cfg",{...(D.cfg||{}),days:{...((D.cfg||{}).days||{}),[id]:pick},u:Date.now()});
+    if(pickP!=null)save("cfg",{...(D.cfg||{}),part:{...((D.cfg||{}).part||{}),[id]:pickP},u:Date.now()});
     // bugungi belgilar saqlanib, reja yangilansin
     const n=today();if(rec(n)&&n<END)putDay(n,{p:autoPlan(n),x:doneIds(n)});
     sheet();render();toast("Saqlandi")},
