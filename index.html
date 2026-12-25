@@ -31,13 +31,14 @@ h2{font-size:18px;font-weight:600;margin:28px 0 10px}
 .day.sel{outline:3px solid var(--main);outline-offset:1px}
 .day.fut{opacity:.55}
 .task{display:flex;width:100%;min-height:64px;align-items:center;gap:14px;background:var(--card);margin-bottom:8px;padding:12px 14px 12px 0;border-left:6px solid var(--c)}
-.tick{flex:none;margin-left:14px;width:30px;height:30px}
-.tick rect{fill:none;stroke:var(--c);stroke-width:2}
-.done .tick rect{fill:var(--c)}
-[data-t=dark] .task:not(.done) .tick rect{stroke:color-mix(in srgb,var(--c),#fff 45%)}
-.tick path{fill:none;stroke:#fff;stroke-width:3;opacity:0}
-.done .tick path{opacity:1}
-.task span{flex:1;min-width:0}.task small{display:block;color:var(--mute);font-size:13px}
+.task span{flex:1;min-width:0}.task .stk,.stk{flex:none;position:relative;width:42px;height:42px;margin-left:12px;display:grid;place-items:center}
+.stk i{font-style:normal;font-size:30px;line-height:1;transform:rotate(-6deg);filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 1px 1.5px rgba(10,30,45,.5))}
+.task:nth-of-type(even) .stk i{transform:rotate(6deg)}
+.stk svg{position:absolute;right:-4px;bottom:-3px;width:21px;height:21px;transform:scale(0);transition:transform .22s cubic-bezier(.3,1.7,.5,1)}
+.stk circle{fill:var(--g5);stroke:#fff;stroke-width:2}.stk path{fill:none;stroke:#fff;stroke-width:2.500}
+.done .stk svg{transform:scale(1)}.done .stk i{opacity:.75}
+.stk.sm{width:30px;height:30px;margin:0}.stk.sm i{font-size:21px}
+.task small{display:block;color:var(--mute);font-size:13px}
 .done .txt{color:var(--mute);text-decoration:line-through}
 .bar{height:10px;background:var(--empty);margin:8px 0}.bar i{display:block;height:100%;background:var(--gold)}
 .area{background:var(--card);border-top:5px solid var(--c);margin-bottom:14px}
@@ -122,6 +123,9 @@ const SCHED={0:ALL,3:ALL,4:ALL,1:[n=>turn(n,6,0,3),"3 haftada 1 marta, yakshanba
 24:ALL,25:[n=>nth(n,0,1),"oyda 1 marta, birinchi dushanba"],27:[n=>nth(n,0,1),"oyda 1 marta, birinchi dushanba"],26:[6],30:[2],31:[n=>nth(n,5,2),"oyda 1 marta, ikkinchi shanba"],
 32:[0,1,3],33:[1],34:[n=>nth(n,2,2,4),"oyda 2 marta, chorshanba"],35:[0,1,2,3,4],36:[0],37:[n=>nth(n,5,3),"oyda 1 marta, uchinchi shanba"],38:[5],
 40:ALL,41:[0,3,5],42:[1,2,4],43:[3],46:[4],48:ALL,49:ALL,51:ALL,55:ALL,56:[0,1,2,3,4,5],57:ALL,58:ALL,59:ALL};
+// Har vazifaning stikeri
+const ICON={0:"🕌",1:"🎧",2:"📖",3:"📿",4:"🪙",5:"🤲",6:"🌙",7:"🪞",8:"🏋️",9:"🚶",10:"🍩",11:"🤸",12:"😴",13:"🚴",14:"📸",15:"🏃",16:"📞",17:"🏡",18:"🤝",22:"👋",23:"🎁",24:"🧾",25:"💰",26:"🛍️",27:"📊",30:"📥",31:"✂️",32:"💼",33:"💬",34:"📋",35:"📈",36:"🧩",37:"💎",38:"🔍",40:"💡",41:"✍️",42:"📝",43:"📩",46:"👀",48:"📚",49:"🗣️",51:"🧠",55:"📰",56:"📵",57:"🌅",58:"⏳",59:"🗓️"};
+const icon=id=>ICON[id]||["🌟","💪","❤️","💵","🚀","✏️","🎓","🎯"][id>>3];
 // Kun qismlari, bajarilish tartibida
 const PN=["Ertalab","Kunduzi","Kechqurun"], PART=[
 [0,57,59,3,15,11,4,10,27,25,56,35,36],
@@ -224,7 +228,7 @@ function badges(s){
 /* ---------- Ko‘rinish ---------- */
 let tab="bugun",sel=today();
 const $=id=>document.getElementById(id);
-const TICK='<svg class="tick" viewBox="0 0 30 30" aria-hidden="true"><rect x="5" y="5" width="20" height="20"/><rect x="5" y="5" width="20" height="20" transform="rotate(45 15 15)"/><path d="M9.500 15.500l4 4 7.500-8.500"/></svg>';
+const STK=id=>`<span class="stk" aria-hidden="true"><i>${icon(id)}</i><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9"/><path d="M5.500 10.500l3 3 6-6.500"/></svg></span>`;
 const STAR='<svg viewBox="0 0 30 30" aria-hidden="true"><rect x="5" y="5" width="20" height="20"/><rect x="5" y="5" width="20" height="20" transform="rotate(45 15 15)"/></svg>';
 const locked=n=>n>today()||n>=END;
 function vToday(s){
@@ -235,13 +239,13 @@ function vToday(s){
   ${pre?`<p class="note">Hisob 4-yanvar, dushanbadan boshlanadi. Ungacha bemalol sinab ko‘ring, bu kunlar bahoga kirmaydi.</p>`:""}
   ${arenaHtml(s)}
   <div class="days">${WD.map((d,i)=>{const n=mon+i;return `<button class="day${n===sel?" sel":""}${n>t?" fut":""}" style="--p:${pct(dayDone(n),plan(n).length)}%" data-a="day" data-v="${n}" aria-label="${fmt(n)}, ${dayDone(n)}/${plan(n).length}">${d}<b>${new Date(n*DAY).getUTCDate()}</b></button>`}).join("")}</div>
-  ${byPart(p).map((l,k)=>[PN[k],l]).filter(g=>g[1].length).map(g=>`<h2 class="row"><span>${g[0]}</span><span class="mute">${g[1].filter(i=>x.includes(i)).length}/${g[1].length}</span></h2>`+g[1].map(id=>{const a=AREAS[id>>3],on=x.includes(id);return `<button class="task${on?" done":""}" style="--c:${a[1]}" data-a="tick" data-v="${id}" aria-pressed="${on}" ${lock?"disabled":""}>${TICK}<span><span class="txt">${esc(text(id,sel))}</span><small>${a[0]}${id===0&&stage(sel)<4?". "+NEXT[stage(sel)]+" qo‘shiladi":""}</small></span></button>`}).join("")).join("")}
-  ${extra.length?`<h2>Qo‘shimcha</h2>${extra.map(id=>`<button class="task done" style="--c:${AREAS[id>>3][1]}" data-a="tick" data-v="${id}">${TICK}<span class="txt">${esc(text(id))}</span></button>`).join("")}`:""}
+  ${byPart(p).map((l,k)=>[PN[k],l]).filter(g=>g[1].length).map(g=>`<h2 class="row"><span>${g[0]}</span><span class="mute">${g[1].filter(i=>x.includes(i)).length}/${g[1].length}</span></h2>`+g[1].map(id=>{const a=AREAS[id>>3],on=x.includes(id);return `<button class="task${on?" done":""}" style="--c:${a[1]}" data-a="tick" data-v="${id}" aria-pressed="${on}" ${lock?"disabled":""}>${STK(id)}<span><span class="txt">${esc(text(id,sel))}</span><small>${a[0]}${id===0&&stage(sel)<4?". "+NEXT[stage(sel)]+" qo‘shiladi":""}</small></span></button>`}).join("")).join("")}
+  ${extra.length?`<h2>Qo‘shimcha</h2>${extra.map(id=>`<button class="task done" style="--c:${AREAS[id>>3][1]}" data-a="tick" data-v="${id}">${STK(id)}<span class="txt">${esc(text(id))}</span></button>`).join("")}`:""}
   <div style="margin-top:20px"><div class="row"><b style="font-weight:500">${s.rank}, ${s.level}-daraja</b><span class="mute">${num(s.xp)}${s.to?" / "+num(s.to):""} ball</span></div><div class="bar"><i style="width:${s.to?pct(s.xp-s.from,s.to-s.from):100}%"></i></div></div>`;
 }
 function vAll(s){
   return `<h1>${active().length} ta vazifa</h1><p class="mute" style="margin:6px 0 16px">Vazifani bosing: matnini va kunlarini o‘zgartirasiz. O‘ngdagi son necha marta bajarilganini ko‘rsatadi.</p>`+
-  AREAS.map((a,i)=>{const ids=IDS().filter(x=>x>>3===i);return `<section class="area" style="--c:${a[1]}"><h2>${a[0]}</h2>${ids.map(id=>`<button class="cell" data-a="open" data-v="${id}"><span>${esc(text(id))}<br><span class="mute">${when(id)}, ${PN[partOf(id)].toLowerCase()}</span></span><em>${s.cnt[id]}</em></button>`).join("")}${ids.length<8?`<button class="cell mute" data-a="open" data-v="${[...Array(8).keys()].map(j=>i*8+j).find(x=>!ids.includes(x))}">Vazifa qo‘shish</button>`:""}</section>`}).join("");
+  AREAS.map((a,i)=>{const ids=IDS().filter(x=>x>>3===i);return `<section class="area" style="--c:${a[1]}"><h2>${a[0]}</h2>${ids.map(id=>`<button class="cell" data-a="open" data-v="${id}"><span class="stk sm" aria-hidden="true"><i>${icon(id)}</i></span><span style="flex:1">${esc(text(id))}<br><span class="mute">${when(id)}, ${PN[partOf(id)].toLowerCase()}</span></span><em>${s.cnt[id]}</em></button>`).join("")}${ids.length<8?`<button class="cell mute" data-a="open" data-v="${[...Array(8).keys()].map(j=>i*8+j).find(x=>!ids.includes(x))}">Vazifa qo‘shish</button>`:""}</section>`}).join("");
 }
 function starSvg(s){
   const pt=(r,d)=>{const a=(d-90)*Math.PI/180;return (150+r*Math.cos(a)).toFixed(1)+","+(150+r*Math.sin(a)).toFixed(1)};

@@ -7,7 +7,7 @@ const js = html.slice(html.indexOf('/* ---------- Reja'), html.indexOf("/* -----
 const UZ = 5 * 36e5, now = Number(process.env.NOW || Date.now()), local = new Date(now + UZ);
 const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) / 864e5;
 const app = new Function('window', 'Telegram', 'location', 'localStorage', js +
-  '\nreturn {autoPlan,byPart,text,fmt};')({}, undefined, { search: '' }, { getItem: () => null, setItem() {} });
+  '\nreturn {autoPlan,byPart,text,fmt,icon};')({}, undefined, { search: '' }, { getItem: () => null, setItem() {} });
 // Toshkentda quyosh chiqishi (mahalliy vaqt, daqiqada)
 export function sunrise(n) {
   const rad = Math.PI / 180, d = new Date(n * 864e5), N = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
@@ -39,7 +39,7 @@ async function owner() {
 }
 const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const AT = { bomdod: sunrise(day) - 60, ertalab: 480, kunduzi: 780, kechqurun: 1110, yakun: 1395 };
-const parts = app.byPart(app.autoPlan(day)), list = l => l.map(i => '▫️ ' + app.text(i, day)).join('\n');
+const parts = app.byPart(app.autoPlan(day)), list = l => l.map(i => app.icon(i) + ' ' + app.text(i, day)).join('\n');
 const MSG = {
   bomdod: () => `🌙 Bomdod vaqti. Quyosh ${hm(sunrise(day))} da chiqadi.\n\nTuring, birinchi zarba sizniki!`,
   ertalab: () => `☀️ Ertalabki vazifalar\n\n${list(parts[0].filter(i => i !== 0))}`,
