@@ -24,7 +24,13 @@ async function owner() {
     const b = Buffer.from(readFileSync(file, 'utf8').trim(), 'base64'), d = createDecipheriv('aes-256-gcm', key, b.subarray(0, 12));
     d.setAuthTag(b.subarray(12, 28)); return d.update(b.subarray(28), undefined, 'utf8') + d.final('utf8');
   }
-  const j = await (await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getUpdates`)).json();
+  const api = async m => (await fetch(`https://api.telegram.org/bot${BOT_TOKEN.trim()}/${m}`)).json();
+  const me = await api('getMe');
+  if (!me.ok) throw new Error(`Kalit noto‘g‘ri (${me.error_code}). Uzunligi ${BOT_TOKEN.length}, shakli ${/^\d+:[\w-]{30,}$/.test(BOT_TOKEN.trim()) ? 'to‘g‘ri' : 'xato'}`);
+  console.log('Bot: @' + me.result.username);
+  if (me.result.username !== 'BestMe2027Bot') throw new Error('Bu boshqa botning kaliti');
+  const j = await api('getUpdates');
+  console.log('getUpdates:', j.ok, j.error_code || '', j.description || '', (j.result || []).length, 'ta yangilanish');
   const m = (j.result || []).map(u => u.message).find(m => m && m.chat.type === 'private' && m.text?.startsWith('/start'));
   if (!m) throw new Error('Botga /start yuborilmagan');
   const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', key, iv), e = Buffer.concat([c.update(String(m.chat.id), 'utf8'), c.final()]);
@@ -51,7 +57,7 @@ else {
   if (SLOT !== 'sinov') { const wait = AT[SLOT] * 6e4 - (now + UZ - day * 864e5); if (wait > 130 * 6e4) throw new Error('Juda erta'); if (wait < -90 * 6e4) { console.log('Juda kech, yuborilmadi'); process.exit(0) } if (wait > 0) await new Promise(r => setTimeout(r, wait)); }
   let ok = false;
   for (let i = 0; i < 4 && !ok; i++) {
-    try { const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); ok = r.ok; if (!ok) console.log('Telegram javobi', r.status) }
+    try { const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN.trim()}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); ok = r.ok; if (!ok) console.log('Telegram javobi', r.status) }
     catch { console.log('Tarmoq xatosi') }
     if (!ok) await new Promise(r => setTimeout(r, 5000));
   }
